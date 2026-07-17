@@ -1,0 +1,169 @@
+{
+  "description": "Handelsdokument (Proforma/Packliste/B/L) eingangsprüfen: Extraktion, Stammdaten-Abgleich, Trade-Compliance, Risiko-Entscheidung, HITL-Freigabe.",
+  "id": "export-doc-check",
+  "industry": "Export & Logistik",
+  "name": "Exportdokumente prüfen & freigeben",
+  "steps": [
+    {
+      "description": null,
+      "id": "start",
+      "lane": "Vertrieb",
+      "name": "Dokument eingegangen",
+      "slaHours": null,
+      "system": null,
+      "type": "START"
+    },
+    {
+      "description": null,
+      "id": "extract",
+      "lane": null,
+      "name": "Daten extrahieren (Skill 1)",
+      "slaHours": 0.1,
+      "system": "SAP Joule",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "master",
+      "lane": null,
+      "name": "Stammdaten abgleichen (Skill 2)",
+      "slaHours": 0.1,
+      "system": "SAP S/4HANA",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "comply",
+      "lane": null,
+      "name": "Trade-Compliance prüfen (Skill 3)",
+      "slaHours": 0.1,
+      "system": "SAP Joule",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "risk",
+      "lane": null,
+      "name": "Risiko bewerten (Skill 4)",
+      "slaHours": 0.1,
+      "system": "Decision Engine",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "d-risk",
+      "lane": "Compliance",
+      "name": "Risiko-Score?",
+      "slaHours": null,
+      "system": null,
+      "type": "DECISION"
+    },
+    {
+      "description": null,
+      "id": "review",
+      "lane": "Exportleitung",
+      "name": "Manuelle Prüfung",
+      "slaHours": 24.0,
+      "system": null,
+      "type": "APPROVAL"
+    },
+    {
+      "description": null,
+      "id": "d-review",
+      "lane": "Exportleitung",
+      "name": "Freigabe erteilt?",
+      "slaHours": null,
+      "system": null,
+      "type": "DECISION"
+    },
+    {
+      "description": null,
+      "id": "case",
+      "lane": null,
+      "name": "Vorgang anlegen & freigeben (Skill 5)",
+      "slaHours": 0.1,
+      "system": "SAP S/4HANA",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "reject",
+      "lane": "Vertrieb",
+      "name": "Dokument zurückweisen",
+      "slaHours": 2.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "end",
+      "lane": null,
+      "name": "Prozess abgeschlossen",
+      "slaHours": null,
+      "system": null,
+      "type": "END"
+    }
+  ],
+  "transitions": [
+    {
+      "condition": null,
+      "source": "start",
+      "target": "extract"
+    },
+    {
+      "condition": null,
+      "source": "extract",
+      "target": "master"
+    },
+    {
+      "condition": null,
+      "source": "master",
+      "target": "comply"
+    },
+    {
+      "condition": null,
+      "source": "comply",
+      "target": "risk"
+    },
+    {
+      "condition": null,
+      "source": "risk",
+      "target": "d-risk"
+    },
+    {
+      "condition": "AUTO_APPROVE",
+      "source": "d-risk",
+      "target": "case"
+    },
+    {
+      "condition": "REVIEW_REQUIRED",
+      "source": "d-risk",
+      "target": "review"
+    },
+    {
+      "condition": null,
+      "source": "review",
+      "target": "d-review"
+    },
+    {
+      "condition": "ja",
+      "source": "d-review",
+      "target": "case"
+    },
+    {
+      "condition": "nein",
+      "source": "d-review",
+      "target": "reject"
+    },
+    {
+      "condition": null,
+      "source": "case",
+      "target": "end"
+    },
+    {
+      "condition": null,
+      "source": "reject",
+      "target": "end"
+    }
+  ]
+}

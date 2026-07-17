@@ -1,0 +1,178 @@
+{
+  "description": "Anfrage, Vor-Ort-Aufmaß, kalkuliertes Angebot, Materialbestellung, Ausführung, Kundenabnahme und Rechnungsstellung.",
+  "id": "craft-order",
+  "industry": "Handwerk",
+  "name": "Handwerksauftrag abwickeln",
+  "steps": [
+    {
+      "description": null,
+      "id": "start",
+      "lane": "Kunde",
+      "name": "Anfrage eingegangen",
+      "slaHours": null,
+      "system": null,
+      "type": "START"
+    },
+    {
+      "description": null,
+      "id": "capture",
+      "lane": "Büro",
+      "name": "Anfrage erfassen",
+      "slaHours": 1.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "survey",
+      "lane": "Monteur",
+      "name": "Vor-Ort-Termin & Aufmaß",
+      "slaHours": 3.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "calc",
+      "lane": null,
+      "name": "Angebot kalkulieren",
+      "slaHours": 0.5,
+      "system": "Kalkulations-Software",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "send",
+      "lane": null,
+      "name": "Angebot senden",
+      "slaHours": 0.1,
+      "system": "E-Mail-Service",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "d-order",
+      "lane": "Büro",
+      "name": "Auftrag erteilt?",
+      "slaHours": null,
+      "system": null,
+      "type": "DECISION"
+    },
+    {
+      "description": null,
+      "id": "material",
+      "lane": null,
+      "name": "Material bestellen",
+      "slaHours": 0.3,
+      "system": "Großhandel-Shop",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "execute",
+      "lane": "Monteur",
+      "name": "Arbeiten ausführen",
+      "slaHours": 16.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "accept",
+      "lane": "Kunde",
+      "name": "Abnahme durch Kunde",
+      "slaHours": 4.0,
+      "system": null,
+      "type": "APPROVAL"
+    },
+    {
+      "description": null,
+      "id": "invoice",
+      "lane": null,
+      "name": "Rechnung stellen",
+      "slaHours": 0.2,
+      "system": "Buchhaltungs-Software",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "archive",
+      "lane": "Büro",
+      "name": "Absage dokumentieren",
+      "slaHours": 0.5,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "end",
+      "lane": null,
+      "name": "Auftrag abgeschlossen",
+      "slaHours": null,
+      "system": null,
+      "type": "END"
+    }
+  ],
+  "transitions": [
+    {
+      "condition": null,
+      "source": "start",
+      "target": "capture"
+    },
+    {
+      "condition": null,
+      "source": "capture",
+      "target": "survey"
+    },
+    {
+      "condition": null,
+      "source": "survey",
+      "target": "calc"
+    },
+    {
+      "condition": null,
+      "source": "calc",
+      "target": "send"
+    },
+    {
+      "condition": null,
+      "source": "send",
+      "target": "d-order"
+    },
+    {
+      "condition": "ja",
+      "source": "d-order",
+      "target": "material"
+    },
+    {
+      "condition": "nein",
+      "source": "d-order",
+      "target": "archive"
+    },
+    {
+      "condition": null,
+      "source": "material",
+      "target": "execute"
+    },
+    {
+      "condition": null,
+      "source": "execute",
+      "target": "accept"
+    },
+    {
+      "condition": null,
+      "source": "accept",
+      "target": "invoice"
+    },
+    {
+      "condition": null,
+      "source": "invoice",
+      "target": "end"
+    },
+    {
+      "condition": null,
+      "source": "archive",
+      "target": "end"
+    }
+  ]
+}

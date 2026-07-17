@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ProzessOS</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--border:#30363d;--fg:#e6edf3;--dim:#8b949e;
+        --accent:#4493f8;--ok:#3fb950;--warn:#d29922;--bad:#f85149;}
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px;max-width:1100px;margin:0 auto}
+  h1{font-size:22px;margin-bottom:2px} h1 span{color:var(--accent)}
+  .sub{color:var(--dim);margin-bottom:20px;font-size:13px}
+  h2{font-size:15px;margin:26px 0 10px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:10px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .name{font-weight:600} .meta{color:var(--dim);font-size:13px}
+  button{background:var(--accent);color:#fff;border:0;border-radius:7px;padding:6px 14px;font-size:14px;cursor:pointer}
+  button.ghost{background:transparent;border:1px solid var(--border);color:var(--fg)}
+  button.bad{background:var(--bad)}
+  button:hover{filter:brightness(1.15)}
+  select,textarea,input{background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:7px;padding:6px 8px;font-size:14px}
+  textarea{width:100%;font-family:ui-monospace,monospace;font-size:13px}
+  .badge{border-radius:20px;padding:2px 10px;font-size:12px;font-weight:600}
+  .badge.running{background:#1f3b57;color:var(--accent)}
+  .badge.waiting_approval{background:#3d2e12;color:var(--warn)}
+  .badge.completed{background:#12341c;color:var(--ok)}
+  .badge.aborted{background:#4a1614;color:var(--bad)}
+  .badge.audit-ok{background:#12341c;color:var(--ok)} .badge.audit-bad{background:#4a1614;color:var(--bad)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td,th{padding:5px 8px;text-align:left;border-bottom:1px solid var(--border)}
+  th{color:var(--dim);font-weight:600}
+  .events{font-family:ui-monospace,monospace;font-size:12px;max-height:340px;overflow:auto}
+  .events div{padding:2px 0;border-bottom:1px solid #21262d}
+  .muted{color:var(--dim)} a{color:var(--accent);text-decoration:none}
+  #toast{position:fixed;bottom:20px;right:20px;background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:10px 16px;display:none;max-width:420px}
+</style>
+</head>
+<body>
+<h1>Prozess<span>OS</span></h1>
+<div class="sub">KI-gesteuertes Betriebssystem für Unternehmensprozesse — LLM schlägt vor, Code entscheidet, Menschen geben frei.</div>
+
+<h2>Freigabe-Inbox</h2>
+<div id="inbox" class="muted">Lade …</div>
+
+<h2>Vorlagen</h2>
+<div id="templates" class="grid muted">Lade …</div>
+
+<h2>Läufe</h2>
+<div class="card"><table><thead><tr><th>Prozess</th><th>Status</th><th>Schritt</th><th>Events</th><th></th></tr></thead><tbody id="runs"></tbody></table></div>
+
+<h2>Audit-Chain</h2>
+<div id="audit" class="card muted">Lauf auswählen („Audit“) …</div>
+
+<h2>Autonomie-Kalibrierung</h2>
+<div id="calibration" class="card muted">Noch keine Vorschläge — braucht mind. 5 Freigabe-Entscheidungen pro Schritt.</div>
+
+<div id="toast"></div>
+<script>
+"use strict";
+const KEY = localStorage.getItem("pos_api_key") || "";
+const H = KEY ? {"X-API-Key": KEY, "Content-Type": "application/json"} : {"Content-Type": "application/json"};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function toast(msg, ok = true) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.style.borderColor = ok ? "var(--ok)" : "var(--bad)";
+  t.style.display = "block";
+  setTimeout(() => t.style.display = "none", 4000);
+}
+async function api(path, opts = {}) {
+  const r = await fetch("/api" + path, {headers: H, ...opts});
+  if (r.status === 401) { toast("API-Key fehlt — localStorage 'pos_api_key' setzen", false); throw new Error("401"); }
+  if (!r.ok) { const d = await r.json().catch(() => ({})); toast(d.detail || r.statusText, false); throw new Error(r.status); }
+  return r.headers.get("content-type")?.includes("json") ? r.json() : r.text();
+}
+
+let TEMPLATES = [];
+async function loadTemplates() {
+  TEMPLATES = await api("/templates");
+  $("templates").classList.remove("muted");
+  $("templates").innerHTML = TEMPLATES.map(t => `
+    <div class="card">
+      <div class="name">${esc(t.name)}</div>
+      <div class="meta">${esc(t.industry || "—")} · ${t.step_count} Schritte · <code>${esc(t.id)}</code></div>
+      <textarea id="ctx-${esc(t.id)}" rows="2" placeholder='Kontext-JSON, z. B. {"betrag": 11000}'></textarea>
+      <div class="row" style="margin-top:8px">
+        <button onclick="startRun('${esc(t.id)}')">Starten</button>
+        <a href="/api/templates/${esc(t.id)}/bpmn" download="${esc(t.id)}.bpmn"><button class="ghost">BPMN</button></a>
+        <a href="/api/templates/${esc(t.id)}/n8n" download="${esc(t.id)}.n8n.json"><button class="ghost">n8n</button></a>
+      </div>
+    </div>`).join("");
+}
+async function startRun(tid) {
+  let ctx = {};
+  const raw = $("ctx-" + tid).value.trim();
+  if (raw) { try { ctx = JSON.parse(raw); } catch { return toast("Kontext ist kein gültiges JSON", false); } }
+  const run = await api("/runs", {method: "POST", body: JSON.stringify({template_id: tid, context: ctx})});
+  toast(`Lauf gestartet: ${run.status} @ ${run.current_step}`);
+  refresh();
+}
+async function loadRuns() {
+  const runs = await api("/runs");
+  $("runs").innerHTML = runs.map(r => `
+    <tr><td>${esc(r.process_id)}</td>
+        <td><span class="badge ${esc(r.status)}">${esc(r.status)}</span></td>
+        <td>${esc(r.current_step)}</td><td>${r.event_count}</td>
+        <td><button class="ghost" onclick="showAudit('${esc(r.id)}')">Audit</button></td></tr>`).join("")
+    || `<tr><td colspan="5" class="muted">Noch keine Läufe</td></tr>`;
+  return runs;
+}
+async function loadInbox(runs) {
+  const waiting = runs.filter(r => r.status === "waiting_approval");
+  if (!waiting.length) { $("inbox").innerHTML = `<div class="card muted">Nichts offen — alles läuft.</div>`; return; }
+  const details = await Promise.all(waiting.map(r => api("/runs/" + r.id)));
+  $("inbox").classList.remove("muted");
+  $("inbox").innerHTML = details.map(d => {
+    const p = d.pending, step = d.model.steps.find(s => s.id === p.step_id);
+    const isDecision = step && step.kind === "decision";
+    const options = isDecision ? step.next.map(n =>
+      `<option value="${esc(n)}">${esc((step.branch_labels||{})[n] ? `${(step.branch_labels||{})[n]} → ${n}` : n)}</option>`).join("") : "";
+    return `<div class="card">
+      <div class="row"><span class="name">${esc(step ? step.name : p.step_id)}</span>
+        <span class="meta">${esc(d.process_id)} · Rolle: ${esc(p.role || "beliebig")}</span></div>
+      <div class="meta">Vorschlag: ${esc(p.proposal.action)} — ${esc(p.proposal.reason)}
+        (Konfidenz ${(p.proposal.confidence * 100).toFixed(0)} %)</div>
+      <div class="row" style="margin-top:8px">
+        ${isDecision ? `<select id="branch-${esc(d.id)}">${options}</select>` : ""}
+        <input id="comment-${esc(d.id)}" placeholder="Kommentar (optional)">
+        <button onclick="decide('${esc(d.id)}', true, ${isDecision})">Freigeben</button>
+        <button class="bad" onclick="decide('${esc(d.id)}', false, false)">Ablehnen</button>
+      </div></div>`;
+  }).join("");
+}
+async function decide(runId, approved, isDecision) {
+  const body = {approved, comment: $("comment-" + runId)?.value || ""};
+  if (isDecision) body.next_step = $("branch-" + runId).value;
+  const run = await api(`/runs/${runId}/decision`, {method: "POST", body: JSON.stringify(body)});
+  toast(`Entschieden — Status: ${run.status}`);
+  refresh();
+}
+async function showAudit(runId) {
+  const d = await api("/runs/" + runId);
+  $("audit").classList.remove("muted");
+  $("audit").innerHTML = `
+    <div class="row" style="margin-bottom:8px"><span class="name">${esc(d.process_id)}</span>
+      <span class="badge ${d.audit_ok ? "audit-ok" : "audit-bad"}">${d.audit_ok ? "Kette integer" : "MANIPULIERT"}</span>
+      <a href="/api/runs/${esc(runId)}/bpmn" download="${esc(d.process_id)}.bpmn"><button class="ghost">BPMN</button></a></div>
+    <div class="events">${d.events.map(e =>
+      `<div>[${String(e.seq).padStart(2, "0")}] <b>${esc(e.type)}</b> @ ${esc(e.step_id)} <span class="muted">${esc(e.ts.slice(0, 19))} · ${esc(e.hash.slice(0, 12))}…</span></div>`).join("")}</div>`;
+}
+async function loadCalibration() {
+  const s = await api("/calibration");
+  if (!s.length) return;
+  $("calibration").classList.remove("muted");
+  $("calibration").innerHTML = `<table><thead><tr><th>Prozess</th><th>Schritt</th><th>Freigabe-Quote</th><th>Stufe</th><th>Vorschlag</th></tr></thead><tbody>${
+    s.map(x => `<tr><td>${esc(x.process_id)}</td><td>${esc(x.step_name)}</td><td>${(x.approval_rate * 100).toFixed(0)} % (n=${x.samples})</td><td>${x.current_autonomy}</td><td><b>${x.suggested_autonomy}</b> — ${esc(x.reason)}</td></tr>`).join("")
+  }</tbody></table><div class="meta" style="margin-top:6px">Vorschläge werden nie automatisch angewendet — Stufen ändert nur ein Mensch im Prozessmodell.</div>`;
+}
+async function refresh() {
+  try {
+    const runs = await loadRuns();
+    await Promise.all([loadInbox(runs), loadCalibration()]);
+  } catch (e) { /* toast kam schon */ }
+}
+loadTemplates().then(refresh);
+setInterval(refresh, 10000);
+</script>
+</body>
+</html>

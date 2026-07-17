@@ -1,0 +1,155 @@
+{
+  "description": "BANF erfassen, Budget automatisch prüfen, Freigabe ab Wertgrenze, Bestellung in S/4 anlegen und an den Lieferanten übermitteln.",
+  "id": "procurement-banf",
+  "industry": "Einkauf",
+  "name": "Bestellanforderung freigeben & bestellen",
+  "steps": [
+    {
+      "description": null,
+      "id": "start",
+      "lane": "Fachabteilung",
+      "name": "Bedarf gemeldet",
+      "slaHours": null,
+      "system": null,
+      "type": "START"
+    },
+    {
+      "description": null,
+      "id": "banf",
+      "lane": "Fachabteilung",
+      "name": "Bestellanforderung erfassen",
+      "slaHours": 1.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "budget",
+      "lane": null,
+      "name": "Budget prüfen",
+      "slaHours": 0.1,
+      "system": "Controlling-System",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "d-budget",
+      "lane": "Controlling",
+      "name": "Budget vorhanden?",
+      "slaHours": null,
+      "system": null,
+      "type": "DECISION"
+    },
+    {
+      "description": null,
+      "id": "d-value",
+      "lane": "Einkauf",
+      "name": "Wert über 5.000 €?",
+      "slaHours": null,
+      "system": null,
+      "type": "DECISION"
+    },
+    {
+      "description": null,
+      "id": "approve",
+      "lane": "Einkaufsleitung",
+      "name": "Freigabe Einkaufsleitung",
+      "slaHours": 16.0,
+      "system": null,
+      "type": "APPROVAL"
+    },
+    {
+      "description": null,
+      "id": "order",
+      "lane": null,
+      "name": "Bestellung anlegen",
+      "slaHours": 0.1,
+      "system": "SAP S/4HANA (ME21N)",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "send",
+      "lane": null,
+      "name": "Bestellung an Lieferant senden",
+      "slaHours": 0.1,
+      "system": "E-Mail/EDI",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "reject",
+      "lane": "Einkauf",
+      "name": "BANF ablehnen & Melder informieren",
+      "slaHours": 1.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "end",
+      "lane": null,
+      "name": "Bestellprozess abgeschlossen",
+      "slaHours": null,
+      "system": null,
+      "type": "END"
+    }
+  ],
+  "transitions": [
+    {
+      "condition": null,
+      "source": "start",
+      "target": "banf"
+    },
+    {
+      "condition": null,
+      "source": "banf",
+      "target": "budget"
+    },
+    {
+      "condition": null,
+      "source": "budget",
+      "target": "d-budget"
+    },
+    {
+      "condition": "ja",
+      "source": "d-budget",
+      "target": "d-value"
+    },
+    {
+      "condition": "nein",
+      "source": "d-budget",
+      "target": "reject"
+    },
+    {
+      "condition": "nein",
+      "source": "d-value",
+      "target": "order"
+    },
+    {
+      "condition": "ja",
+      "source": "d-value",
+      "target": "approve"
+    },
+    {
+      "condition": null,
+      "source": "approve",
+      "target": "order"
+    },
+    {
+      "condition": null,
+      "source": "order",
+      "target": "send"
+    },
+    {
+      "condition": null,
+      "source": "send",
+      "target": "end"
+    },
+    {
+      "condition": null,
+      "source": "reject",
+      "target": "end"
+    }
+  ]
+}

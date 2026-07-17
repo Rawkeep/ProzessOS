@@ -1,0 +1,150 @@
+{
+  "description": "Lieferavis per EDI, Wareneingangsbuchung in S/4, Qualitätsprüfung, Einlagerung oder Sperrbestand mit Lieferantenreklamation.",
+  "id": "warehouse-inbound",
+  "industry": "Lager & Logistik",
+  "name": "Wareneingang & Einlagerung",
+  "steps": [
+    {
+      "description": null,
+      "id": "start",
+      "lane": "Lieferant",
+      "name": "Lieferavis empfangen",
+      "slaHours": null,
+      "system": null,
+      "type": "START"
+    },
+    {
+      "description": null,
+      "id": "avis",
+      "lane": null,
+      "name": "Avis einlesen & Anlieferung planen",
+      "slaHours": 0.1,
+      "system": "EDI-Gateway",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "receive",
+      "lane": null,
+      "name": "Wareneingang buchen",
+      "slaHours": 0.1,
+      "system": "SAP S/4HANA (MIGO)",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "qc",
+      "lane": "Qualitätssicherung",
+      "name": "Qualitätsprüfung durchführen",
+      "slaHours": 2.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "d-qc",
+      "lane": "Qualitätssicherung",
+      "name": "Qualität in Ordnung?",
+      "slaHours": null,
+      "system": null,
+      "type": "DECISION"
+    },
+    {
+      "description": null,
+      "id": "store",
+      "lane": "Lager",
+      "name": "Ware einlagern",
+      "slaHours": 1.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "stock",
+      "lane": null,
+      "name": "Bestand aktualisieren",
+      "slaHours": 0.1,
+      "system": "SAP S/4HANA",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "block",
+      "lane": null,
+      "name": "Sperrbestand buchen",
+      "slaHours": 0.1,
+      "system": "SAP S/4HANA",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "claim",
+      "lane": "Einkauf",
+      "name": "Lieferant reklamieren",
+      "slaHours": 4.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "end",
+      "lane": null,
+      "name": "Wareneingang abgeschlossen",
+      "slaHours": null,
+      "system": null,
+      "type": "END"
+    }
+  ],
+  "transitions": [
+    {
+      "condition": null,
+      "source": "start",
+      "target": "avis"
+    },
+    {
+      "condition": null,
+      "source": "avis",
+      "target": "receive"
+    },
+    {
+      "condition": null,
+      "source": "receive",
+      "target": "qc"
+    },
+    {
+      "condition": null,
+      "source": "qc",
+      "target": "d-qc"
+    },
+    {
+      "condition": "ja",
+      "source": "d-qc",
+      "target": "store"
+    },
+    {
+      "condition": "nein",
+      "source": "d-qc",
+      "target": "block"
+    },
+    {
+      "condition": null,
+      "source": "store",
+      "target": "stock"
+    },
+    {
+      "condition": null,
+      "source": "stock",
+      "target": "end"
+    },
+    {
+      "condition": null,
+      "source": "block",
+      "target": "claim"
+    },
+    {
+      "condition": null,
+      "source": "claim",
+      "target": "end"
+    }
+  ]
+}

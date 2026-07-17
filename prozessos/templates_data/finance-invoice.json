@@ -1,0 +1,183 @@
+{
+  "description": "Rechnungseingang per E-Mail/EDI, Extraktion, 3-Way-Match gegen Bestellung und Wareneingang, Freigabe ab Betragsgrenze, Buchung und Zahllauf-Terminierung.",
+  "id": "finance-invoice",
+  "industry": "Finance",
+  "name": "Eingangsrechnung prüfen & buchen",
+  "steps": [
+    {
+      "description": null,
+      "id": "start",
+      "lane": "Kreditorenbuchhaltung",
+      "name": "Rechnung eingegangen",
+      "slaHours": null,
+      "system": null,
+      "type": "START"
+    },
+    {
+      "description": null,
+      "id": "ingest",
+      "lane": null,
+      "name": "Rechnung einlesen",
+      "slaHours": 0.1,
+      "system": "E-Mail/EDI-Gateway",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "extract",
+      "lane": null,
+      "name": "Rechnungsdaten extrahieren",
+      "slaHours": 0.1,
+      "system": "SAP Joule",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "match",
+      "lane": null,
+      "name": "3-Way-Match (Bestellung/WE/Rechnung)",
+      "slaHours": 0.2,
+      "system": "SAP S/4HANA",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "d-match",
+      "lane": "Kreditorenbuchhaltung",
+      "name": "Match erfolgreich?",
+      "slaHours": null,
+      "system": null,
+      "type": "DECISION"
+    },
+    {
+      "description": null,
+      "id": "d-amount",
+      "lane": "Kreditorenbuchhaltung",
+      "name": "Betrag über 10.000 €?",
+      "slaHours": null,
+      "system": null,
+      "type": "DECISION"
+    },
+    {
+      "description": null,
+      "id": "approve",
+      "lane": "CFO",
+      "name": "Freigabe CFO",
+      "slaHours": 24.0,
+      "system": null,
+      "type": "APPROVAL"
+    },
+    {
+      "description": null,
+      "id": "book",
+      "lane": null,
+      "name": "Rechnung buchen",
+      "slaHours": 0.1,
+      "system": "SAP S/4HANA",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "schedule",
+      "lane": null,
+      "name": "Zahlung terminieren",
+      "slaHours": 0.1,
+      "system": "SAP S/4HANA",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "clarify",
+      "lane": "Kreditorenbuchhaltung",
+      "name": "Klärungsfall anlegen",
+      "slaHours": 4.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "supplier",
+      "lane": "Einkauf",
+      "name": "Lieferant kontaktieren",
+      "slaHours": 8.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "end",
+      "lane": null,
+      "name": "Rechnung verarbeitet",
+      "slaHours": null,
+      "system": null,
+      "type": "END"
+    }
+  ],
+  "transitions": [
+    {
+      "condition": null,
+      "source": "start",
+      "target": "ingest"
+    },
+    {
+      "condition": null,
+      "source": "ingest",
+      "target": "extract"
+    },
+    {
+      "condition": null,
+      "source": "extract",
+      "target": "match"
+    },
+    {
+      "condition": null,
+      "source": "match",
+      "target": "d-match"
+    },
+    {
+      "condition": "ja",
+      "source": "d-match",
+      "target": "d-amount"
+    },
+    {
+      "condition": "nein",
+      "source": "d-match",
+      "target": "clarify"
+    },
+    {
+      "condition": "nein",
+      "source": "d-amount",
+      "target": "book"
+    },
+    {
+      "condition": "ja",
+      "source": "d-amount",
+      "target": "approve"
+    },
+    {
+      "condition": null,
+      "source": "approve",
+      "target": "book"
+    },
+    {
+      "condition": null,
+      "source": "book",
+      "target": "schedule"
+    },
+    {
+      "condition": null,
+      "source": "schedule",
+      "target": "end"
+    },
+    {
+      "condition": null,
+      "source": "clarify",
+      "target": "supplier"
+    },
+    {
+      "condition": null,
+      "source": "supplier",
+      "target": "end"
+    }
+  ]
+}

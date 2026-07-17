@@ -1,0 +1,178 @@
+{
+  "description": "Kündigung, Wohnungsübergabe mit Protokoll, Schadensroute mit Handwerkerbeauftragung, Kautionsabwicklung und Neuvermietung.",
+  "id": "real-estate-turnover",
+  "industry": "Immobilien",
+  "name": "Mieterwechsel abwickeln",
+  "steps": [
+    {
+      "description": null,
+      "id": "start",
+      "lane": "Mieter",
+      "name": "Kündigung eingegangen",
+      "slaHours": null,
+      "system": null,
+      "type": "START"
+    },
+    {
+      "description": null,
+      "id": "data",
+      "lane": null,
+      "name": "Objekt- & Vertragsdaten abrufen",
+      "slaHours": 0.1,
+      "system": "Verwaltungs-Software",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "pre",
+      "lane": "Hausverwaltung",
+      "name": "Vorabnahme terminieren",
+      "slaHours": 1.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "handover",
+      "lane": "Hausverwaltung",
+      "name": "Wohnungsübergabe & Protokoll",
+      "slaHours": 2.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "d-damage",
+      "lane": "Hausverwaltung",
+      "name": "Schäden festgestellt?",
+      "slaHours": null,
+      "system": null,
+      "type": "DECISION"
+    },
+    {
+      "description": null,
+      "id": "repair",
+      "lane": null,
+      "name": "Handwerker beauftragen",
+      "slaHours": 0.2,
+      "system": "Handwerker-Portal",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "settle",
+      "lane": "Hausverwaltung",
+      "name": "Kaution abrechnen",
+      "slaHours": 4.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "release",
+      "lane": null,
+      "name": "Kaution freigeben",
+      "slaHours": 0.1,
+      "system": "Banking-API",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "advert",
+      "lane": null,
+      "name": "Neuvermietung inserieren",
+      "slaHours": 0.2,
+      "system": "Immobilien-Portal",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "viewings",
+      "lane": "Hausverwaltung",
+      "name": "Besichtigungen durchführen",
+      "slaHours": 6.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "contract",
+      "lane": "Hausverwaltung",
+      "name": "Neuen Mietvertrag schließen",
+      "slaHours": 2.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "end",
+      "lane": null,
+      "name": "Mieterwechsel abgeschlossen",
+      "slaHours": null,
+      "system": null,
+      "type": "END"
+    }
+  ],
+  "transitions": [
+    {
+      "condition": null,
+      "source": "start",
+      "target": "data"
+    },
+    {
+      "condition": null,
+      "source": "data",
+      "target": "pre"
+    },
+    {
+      "condition": null,
+      "source": "pre",
+      "target": "handover"
+    },
+    {
+      "condition": null,
+      "source": "handover",
+      "target": "d-damage"
+    },
+    {
+      "condition": "nein",
+      "source": "d-damage",
+      "target": "release"
+    },
+    {
+      "condition": "ja",
+      "source": "d-damage",
+      "target": "repair"
+    },
+    {
+      "condition": null,
+      "source": "repair",
+      "target": "settle"
+    },
+    {
+      "condition": null,
+      "source": "settle",
+      "target": "advert"
+    },
+    {
+      "condition": null,
+      "source": "release",
+      "target": "advert"
+    },
+    {
+      "condition": null,
+      "source": "advert",
+      "target": "viewings"
+    },
+    {
+      "condition": null,
+      "source": "viewings",
+      "target": "contract"
+    },
+    {
+      "condition": null,
+      "source": "contract",
+      "target": "end"
+    }
+  ]
+}

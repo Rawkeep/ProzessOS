@@ -1,0 +1,183 @@
+{
+  "description": "Kundenreklamation erfassen, Rückgabefrist automatisch prüfen, Retoure mit Wareneingangsprüfung, Erstattung oder Kulanz-Entscheidung.",
+  "id": "service-complaint",
+  "industry": "Customer Service",
+  "name": "Reklamation & Retoure abwickeln",
+  "steps": [
+    {
+      "description": null,
+      "id": "start",
+      "lane": "Kunde",
+      "name": "Reklamation eingegangen",
+      "slaHours": null,
+      "system": null,
+      "type": "START"
+    },
+    {
+      "description": null,
+      "id": "capture",
+      "lane": "Kundenservice",
+      "name": "Reklamation erfassen",
+      "slaHours": 1.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "order",
+      "lane": null,
+      "name": "Bestelldaten abrufen",
+      "slaHours": 0.1,
+      "system": "Shop/ERP",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "d-frist",
+      "lane": "Kundenservice",
+      "name": "Innerhalb Rückgabefrist?",
+      "slaHours": null,
+      "system": null,
+      "type": "DECISION"
+    },
+    {
+      "description": null,
+      "id": "label",
+      "lane": null,
+      "name": "Retoure-Label erzeugen",
+      "slaHours": 0.1,
+      "system": "Versand-API",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "inspect",
+      "lane": "Lager",
+      "name": "Rückläufer prüfen",
+      "slaHours": 4.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "d-zustand",
+      "lane": "Lager",
+      "name": "Ware einwandfrei?",
+      "slaHours": null,
+      "system": null,
+      "type": "DECISION"
+    },
+    {
+      "description": null,
+      "id": "goodwill",
+      "lane": "Teamleitung Service",
+      "name": "Kulanzfreigabe",
+      "slaHours": 8.0,
+      "system": null,
+      "type": "APPROVAL"
+    },
+    {
+      "description": null,
+      "id": "refund",
+      "lane": null,
+      "name": "Erstattung auslösen",
+      "slaHours": 0.1,
+      "system": "Payment-Service",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "notify",
+      "lane": null,
+      "name": "Kunde informieren",
+      "slaHours": 0.1,
+      "system": "E-Mail-Service",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "decline",
+      "lane": "Kundenservice",
+      "name": "Reklamation ablehnen & begründen",
+      "slaHours": 1.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "end",
+      "lane": null,
+      "name": "Reklamation abgeschlossen",
+      "slaHours": null,
+      "system": null,
+      "type": "END"
+    }
+  ],
+  "transitions": [
+    {
+      "condition": null,
+      "source": "start",
+      "target": "capture"
+    },
+    {
+      "condition": null,
+      "source": "capture",
+      "target": "order"
+    },
+    {
+      "condition": null,
+      "source": "order",
+      "target": "d-frist"
+    },
+    {
+      "condition": "ja",
+      "source": "d-frist",
+      "target": "label"
+    },
+    {
+      "condition": "nein",
+      "source": "d-frist",
+      "target": "decline"
+    },
+    {
+      "condition": null,
+      "source": "label",
+      "target": "inspect"
+    },
+    {
+      "condition": null,
+      "source": "inspect",
+      "target": "d-zustand"
+    },
+    {
+      "condition": "ja",
+      "source": "d-zustand",
+      "target": "refund"
+    },
+    {
+      "condition": "nein",
+      "source": "d-zustand",
+      "target": "goodwill"
+    },
+    {
+      "condition": null,
+      "source": "goodwill",
+      "target": "refund"
+    },
+    {
+      "condition": null,
+      "source": "refund",
+      "target": "notify"
+    },
+    {
+      "condition": null,
+      "source": "notify",
+      "target": "end"
+    },
+    {
+      "condition": null,
+      "source": "decline",
+      "target": "end"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+[project]
+name = "prozessos"
+version = "0.2.0"
+description = "KI-gesteuertes Betriebssystem für Unternehmensprozesse — modellieren, ausführen, mit verdienter Autonomie"
+requires-python = ">=3.10"
+dependencies = ["pydantic>=2"]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff", "mypy", "httpx", "fastapi", "uvicorn"]
+llm = ["httpx"]
+api = ["fastapi", "uvicorn"]
+
+[project.scripts]
+prozessos = "prozessos.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["prozessos*"]
+
+[tool.setuptools.package-data]
+prozessos = ["templates_data/*.json", "static/*.html"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"prozessos/api.py" = ["B008"]  # FastAPI-Idiom: Body()/Header() als Default-Argumente
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["prozessos"]
+
+[[tool.mypy.overrides]]
+module = "httpx.*"
+ignore_missing_imports = true  # Extra `.[llm]`, lazy importiert
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

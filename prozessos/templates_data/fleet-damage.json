@@ -1,0 +1,197 @@
+{
+  "description": "Schadenmeldung durch Fahrer, automatische Kostenschätzung, Freigabe ab Bagatellgrenze, Werkstattbuchung, Ersatzfahrzeug und Versicherungsmeldung.",
+  "id": "fleet-damage",
+  "industry": "Fleet Management",
+  "name": "Fahrzeugschaden melden & abwickeln",
+  "steps": [
+    {
+      "description": null,
+      "id": "start",
+      "lane": "Fahrer",
+      "name": "Schaden gemeldet",
+      "slaHours": null,
+      "system": null,
+      "type": "START"
+    },
+    {
+      "description": null,
+      "id": "capture",
+      "lane": "Fuhrparkbüro",
+      "name": "Schadenmeldung erfassen",
+      "slaHours": 1.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "vehicle",
+      "lane": null,
+      "name": "Fahrzeugdaten abrufen",
+      "slaHours": 0.1,
+      "system": "Fuhrpark-System",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "estimate",
+      "lane": null,
+      "name": "Schadenhöhe schätzen",
+      "slaHours": 0.2,
+      "system": "Kalkulations-Service",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "d-amount",
+      "lane": "Fuhrparkbüro",
+      "name": "Schaden über 1.000 €?",
+      "slaHours": null,
+      "system": null,
+      "type": "DECISION"
+    },
+    {
+      "description": null,
+      "id": "approve",
+      "lane": "Fuhrparkleitung",
+      "name": "Freigabe Fuhrparkleitung",
+      "slaHours": 8.0,
+      "system": null,
+      "type": "APPROVAL"
+    },
+    {
+      "description": null,
+      "id": "d-approved",
+      "lane": "Fuhrparkleitung",
+      "name": "Freigegeben?",
+      "slaHours": null,
+      "system": null,
+      "type": "DECISION"
+    },
+    {
+      "description": null,
+      "id": "workshop",
+      "lane": null,
+      "name": "Werkstatttermin buchen",
+      "slaHours": 0.2,
+      "system": "Werkstatt-Portal",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "replace",
+      "lane": "Fuhrparkbüro",
+      "name": "Ersatzfahrzeug disponieren",
+      "slaHours": 2.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "insure",
+      "lane": null,
+      "name": "Versicherung informieren",
+      "slaHours": 0.1,
+      "system": "Versicherungs-API",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "report",
+      "lane": "Fuhrparkbüro",
+      "name": "Abschlussbericht erstellen",
+      "slaHours": 1.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "decline",
+      "lane": "Fuhrparkbüro",
+      "name": "Meldung ablehnen & Fahrer informieren",
+      "slaHours": 1.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "end",
+      "lane": null,
+      "name": "Vorgang abgeschlossen",
+      "slaHours": null,
+      "system": null,
+      "type": "END"
+    }
+  ],
+  "transitions": [
+    {
+      "condition": null,
+      "source": "start",
+      "target": "capture"
+    },
+    {
+      "condition": null,
+      "source": "capture",
+      "target": "vehicle"
+    },
+    {
+      "condition": null,
+      "source": "vehicle",
+      "target": "estimate"
+    },
+    {
+      "condition": null,
+      "source": "estimate",
+      "target": "d-amount"
+    },
+    {
+      "condition": "nein",
+      "source": "d-amount",
+      "target": "workshop"
+    },
+    {
+      "condition": "ja",
+      "source": "d-amount",
+      "target": "approve"
+    },
+    {
+      "condition": null,
+      "source": "approve",
+      "target": "d-approved"
+    },
+    {
+      "condition": "ja",
+      "source": "d-approved",
+      "target": "workshop"
+    },
+    {
+      "condition": "nein",
+      "source": "d-approved",
+      "target": "decline"
+    },
+    {
+      "condition": null,
+      "source": "workshop",
+      "target": "replace"
+    },
+    {
+      "condition": null,
+      "source": "replace",
+      "target": "insure"
+    },
+    {
+      "condition": null,
+      "source": "insure",
+      "target": "report"
+    },
+    {
+      "condition": null,
+      "source": "report",
+      "target": "end"
+    },
+    {
+      "condition": null,
+      "source": "decline",
+      "target": "end"
+    }
+  ]
+}

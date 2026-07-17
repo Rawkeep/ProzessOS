@@ -1,0 +1,197 @@
+{
+  "description": "Ticket automatisch kategorisieren und priorisieren, Major-Incident-Route für P1, Lösung umsetzen, bei Bedarf 2nd-Level-Eskalation.",
+  "id": "it-incident",
+  "industry": "IT-Service",
+  "name": "IT-Incident bearbeiten",
+  "steps": [
+    {
+      "description": null,
+      "id": "start",
+      "lane": "Anwender",
+      "name": "Störung gemeldet",
+      "slaHours": null,
+      "system": null,
+      "type": "START"
+    },
+    {
+      "description": null,
+      "id": "ticket",
+      "lane": null,
+      "name": "Ticket anlegen",
+      "slaHours": 0.1,
+      "system": "ITSM-Tool",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "classify",
+      "lane": null,
+      "name": "Kategorisieren & priorisieren",
+      "slaHours": 0.1,
+      "system": "SAP Joule",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "d-p1",
+      "lane": "Servicedesk",
+      "name": "Kritischer Incident (P1)?",
+      "slaHours": null,
+      "system": null,
+      "type": "DECISION"
+    },
+    {
+      "description": null,
+      "id": "standard",
+      "lane": "Servicedesk",
+      "name": "Standard-Bearbeitung",
+      "slaHours": 4.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "alert",
+      "lane": null,
+      "name": "Major-Incident-Team alarmieren",
+      "slaHours": 0.1,
+      "system": "Alerting/Pager",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "crisis",
+      "lane": "Incident Manager",
+      "name": "Krisen-Call koordinieren",
+      "slaHours": 1.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "resolve",
+      "lane": "Servicedesk",
+      "name": "Lösung umsetzen",
+      "slaHours": 4.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "d-solved",
+      "lane": "Servicedesk",
+      "name": "Störung behoben?",
+      "slaHours": null,
+      "system": null,
+      "type": "DECISION"
+    },
+    {
+      "description": null,
+      "id": "escalate",
+      "lane": "Servicedesk",
+      "name": "An 2nd-Level eskalieren",
+      "slaHours": 1.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "resolve2",
+      "lane": "2nd-Level-Support",
+      "name": "Lösung 2nd-Level umsetzen",
+      "slaHours": 8.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "close",
+      "lane": null,
+      "name": "Ticket schließen & dokumentieren",
+      "slaHours": 0.1,
+      "system": "ITSM-Tool",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "end",
+      "lane": null,
+      "name": "Incident abgeschlossen",
+      "slaHours": null,
+      "system": null,
+      "type": "END"
+    }
+  ],
+  "transitions": [
+    {
+      "condition": null,
+      "source": "start",
+      "target": "ticket"
+    },
+    {
+      "condition": null,
+      "source": "ticket",
+      "target": "classify"
+    },
+    {
+      "condition": null,
+      "source": "classify",
+      "target": "d-p1"
+    },
+    {
+      "condition": "nein",
+      "source": "d-p1",
+      "target": "standard"
+    },
+    {
+      "condition": "ja",
+      "source": "d-p1",
+      "target": "alert"
+    },
+    {
+      "condition": null,
+      "source": "alert",
+      "target": "crisis"
+    },
+    {
+      "condition": null,
+      "source": "crisis",
+      "target": "resolve"
+    },
+    {
+      "condition": null,
+      "source": "standard",
+      "target": "resolve"
+    },
+    {
+      "condition": null,
+      "source": "resolve",
+      "target": "d-solved"
+    },
+    {
+      "condition": "ja",
+      "source": "d-solved",
+      "target": "close"
+    },
+    {
+      "condition": "nein",
+      "source": "d-solved",
+      "target": "escalate"
+    },
+    {
+      "condition": null,
+      "source": "escalate",
+      "target": "resolve2"
+    },
+    {
+      "condition": null,
+      "source": "resolve2",
+      "target": "close"
+    },
+    {
+      "condition": null,
+      "source": "close",
+      "target": "end"
+    }
+  ]
+}

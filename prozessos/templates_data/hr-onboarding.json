@@ -1,0 +1,150 @@
+{
+  "description": "Vom unterschriebenen Vertrag bis zum ersten Arbeitstag: Konten, Hardware, Zugang — mit eigener Route für Remote-Mitarbeitende.",
+  "id": "hr-onboarding",
+  "industry": "HR",
+  "name": "Mitarbeiter-Onboarding",
+  "steps": [
+    {
+      "description": null,
+      "id": "start",
+      "lane": "HR",
+      "name": "Vertrag unterschrieben",
+      "slaHours": null,
+      "system": null,
+      "type": "START"
+    },
+    {
+      "description": null,
+      "id": "accounts",
+      "lane": null,
+      "name": "IT-Konten anlegen",
+      "slaHours": 0.5,
+      "system": "Identity Management",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "hardware",
+      "lane": null,
+      "name": "Hardware bestellen",
+      "slaHours": 0.2,
+      "system": "IT-Shop",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "badge",
+      "lane": "Facility",
+      "name": "Zugangskarte beantragen",
+      "slaHours": 4.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "d-remote",
+      "lane": "HR",
+      "name": "Remote-Mitarbeiter?",
+      "slaHours": null,
+      "system": null,
+      "type": "DECISION"
+    },
+    {
+      "description": null,
+      "id": "ship",
+      "lane": null,
+      "name": "Equipment versenden",
+      "slaHours": 0.2,
+      "system": "Versand-API",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "desk",
+      "lane": "Facility",
+      "name": "Arbeitsplatz vorbereiten",
+      "slaHours": 8.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "welcome",
+      "lane": null,
+      "name": "Willkommensmail senden",
+      "slaHours": 0.1,
+      "system": "E-Mail-Service",
+      "type": "SERVICE"
+    },
+    {
+      "description": null,
+      "id": "meet",
+      "lane": "Führungskraft",
+      "name": "Onboarding-Gespräch planen",
+      "slaHours": 1.0,
+      "system": null,
+      "type": "TASK"
+    },
+    {
+      "description": null,
+      "id": "end",
+      "lane": null,
+      "name": "Onboarding abgeschlossen",
+      "slaHours": null,
+      "system": null,
+      "type": "END"
+    }
+  ],
+  "transitions": [
+    {
+      "condition": null,
+      "source": "start",
+      "target": "accounts"
+    },
+    {
+      "condition": null,
+      "source": "accounts",
+      "target": "hardware"
+    },
+    {
+      "condition": null,
+      "source": "hardware",
+      "target": "badge"
+    },
+    {
+      "condition": null,
+      "source": "badge",
+      "target": "d-remote"
+    },
+    {
+      "condition": "nein",
+      "source": "d-remote",
+      "target": "desk"
+    },
+    {
+      "condition": "ja",
+      "source": "d-remote",
+      "target": "ship"
+    },
+    {
+      "condition": null,
+      "source": "ship",
+      "target": "welcome"
+    },
+    {
+      "condition": null,
+      "source": "desk",
+      "target": "welcome"
+    },
+    {
+      "condition": null,
+      "source": "welcome",
+      "target": "meet"
+    },
+    {
+      "condition": null,
+      "source": "meet",
+      "target": "end"
+    }
+  ]
+}
