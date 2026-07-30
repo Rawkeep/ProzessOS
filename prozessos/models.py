@@ -63,6 +63,12 @@ class Proposal(BaseModel):
     reason: str
     confidence: float = Field(ge=0.0, le=1.0)
     next_step: str | None = None
+    # Herkunft, z. B. "rule" oder "ollama:llama3.2:3b". Nötig, damit die
+    # Konfidenz-Kalibrierung je Modell rechnen kann (learning.calibrate_confidence).
+    advisor: str | None = None
+    # Rohwert vor der Kalibrierung; gesetzt von CalibratedAdvisor, damit die
+    # Audit-Chain beide Zahlen trägt und die Kurve nachrechenbar bleibt.
+    raw_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
 
 
 class RunStatus(str, Enum):

@@ -18,10 +18,11 @@ from typing import Any
 from .audit import verify_chain
 from .bpmn import to_bpmn
 from .config import Settings, get_settings
-from .engine import Engine
-from .learning import calibrate
-from .models import RunStatus
+from .engine import Engine, validate
+from .learning import calibrate, calibrate_confidence
+from .models import ProcessModel, RunStatus
 from .n8n import to_n8n
+from .rbac import ApprovalDenied, RbacPolicy, principal_from_request
 from .store import SqliteStore
 from .templates import load_template, template_ids
 
@@ -33,14 +34,21 @@ def create_app(settings: Settings | None = None) -> Any:
     from fastapi.responses import FileResponse, JSONResponse
 
     cfg = settings or get_settings()
-    app = FastAPI(title="ProzessOS", version="0.2.0")
-    engine = Engine()
+    app = FastAPI(title="ProzessOS", version="0.3.0")
+    engine = Engine(rbac=RbacPolicy(mode=cfg.rbac_mode))
     store = SqliteStore(cfg.db_path)
     app.state.engine, app.state.store = engine, store
 
     def check_key(x_api_key: str | None) -> None:
         if cfg.api_key and not hmac.compare_digest(x_api_key or "", cfg.api_key):
             raise HTTPException(status_code=401, detail="X-API-Key fehlt oder ist falsch")
+
+    def parse_model(raw: Any) -> ProcessModel:
+        """Modell aus dem Request-Body — Validierungsfehler werden zu 422, nicht 500."""
+        try:
+            return ProcessModel.model_validate(raw)
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail=f"Ungültiges Prozessmodell: {exc}") from exc
 
     def run_summary(run: Any) -> dict[str, Any]:
         return {
@@ -81,17 +89,35 @@ def create_app(settings: Settings | None = None) -> Any:
         body: dict[str, Any] = Body(...), x_api_key: str | None = Header(default=None)
     ) -> dict[str, Any]:
         check_key(x_api_key)
-        template_id = body.get("template_id")
-        if not template_id:
-            raise HTTPException(status_code=422, detail="template_id fehlt")
+        # Entweder eine Vorlage referenzieren oder ein eigenes Modell mitschicken
+        # (letzteres speist den Prozess-Editor).
+        if body.get("model") is not None:
+            model = parse_model(body["model"])
+        else:
+            template_id = body.get("template_id")
+            if not template_id:
+                raise HTTPException(status_code=422, detail="template_id oder model fehlt")
+            try:
+                model = load_template(template_id)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
         try:
-            model = load_template(template_id)
-        except KeyError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        run = engine.start(model, body.get("context") or {})
+            run = engine.start(model, body.get("context") or {})
+        except ValueError as exc:  # ProcessValidationError — ungültiges Modell ist Nutzerfehler
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         engine.advance(run)
         store.save(run, model)
         return run_summary(run)
+
+    @app.post("/api/validate")
+    def validate_model(
+        body: dict[str, Any] = Body(...), x_api_key: str | None = Header(default=None)
+    ) -> dict[str, Any]:
+        """Statische Modellprüfung für den Editor — ohne Lauf, ohne Seiteneffekt."""
+        check_key(x_api_key)
+        model = parse_model(body.get("model", body))
+        issues = validate(model)
+        return {"ok": not issues, "issues": issues, "step_count": len(model.steps)}
 
     @app.get("/api/runs")
     def list_runs(x_api_key: str | None = Header(default=None)) -> list[dict[str, Any]]:
@@ -113,7 +139,10 @@ def create_app(settings: Settings | None = None) -> Any:
 
     @app.post("/api/runs/{run_id}/decision")
     def decide(
-        run_id: str, body: dict[str, Any] = Body(...), x_api_key: str | None = Header(default=None)
+        run_id: str,
+        body: dict[str, Any] = Body(...),
+        x_api_key: str | None = Header(default=None),
+        x_roles: str | None = Header(default=None),
     ) -> dict[str, Any]:
         check_key(x_api_key)
         try:
@@ -123,13 +152,20 @@ def create_app(settings: Settings | None = None) -> Any:
         if run.status != RunStatus.WAITING_APPROVAL:
             raise HTTPException(status_code=409, detail="Lauf wartet nicht auf eine Freigabe")
         engine.resume(run, model)
+        principal = principal_from_request(x_api_key, x_roles, cfg.role_bindings)
         try:
             engine.approve(
                 run,
                 approved=bool(body.get("approved")),
                 comment=str(body.get("comment") or ""),
                 next_step=body.get("next_step"),
+                principal=principal,
             )
+        except ApprovalDenied as exc:
+            # Der verweigerte Versuch steht schon in der Audit-Chain — mitspeichern,
+            # sonst geht der Nachweis beim nächsten Laden verloren.
+            store.save(run, model)
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except Exception as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         store.save(run, model)
@@ -168,6 +204,14 @@ def create_app(settings: Settings | None = None) -> Any:
     def calibration(x_api_key: str | None = Header(default=None)) -> list[dict[str, Any]]:
         check_key(x_api_key)
         return [s.model_dump() for s in calibrate(store.load_all())]
+
+    @app.get("/api/calibration/confidence")
+    def confidence_calibration(
+        x_api_key: str | None = Header(default=None),
+    ) -> list[dict[str, Any]]:
+        """Empirische Konfidenz-Kurven je Advisor — Grundlage fürs Schwellwert-Tuning."""
+        check_key(x_api_key)
+        return [c.model_dump() for c in calibrate_confidence(store.load_all())]
 
     @app.get("/")
     def index() -> FileResponse:

@@ -57,7 +57,57 @@ prozessos serve                # Web-UI + HTTP-API → http://127.0.0.1:8330
 python scripts/import_sap_templates.py <sap-agent-pfad>   # Vorlagen regenerieren
 ```
 
-Konfiguration via Env: `POS_DB`, `POS_API_KEY`, `POS_HOST`, `POS_PORT`.
+Konfiguration via Env: `POS_DB`, `POS_API_KEY`, `POS_HOST`, `POS_PORT`,
+`POS_RBAC`, `POS_ROLE_BINDINGS`.
+
+### Rollen an der Freigabe (RBAC)
+
+`POS_RBAC=enforce` schaltet die Prüfung ein: Wer freigibt, muss die Rolle der
+Lane (`ProcessStep.role`) besitzen — oder die Rolle `admin`. Schritte ohne Rolle
+bleiben für jeden freigebbar. Default ist `off`, damit bestehende Läufe und
+Skripte unverändert funktionieren.
+
+**Wie belastbar die Identität ist, hängt von der Konfiguration ab** — diese
+Unterscheidung bitte nicht verwischen:
+
+| Konfiguration | Herkunft der Rollen | Aussagekraft |
+|---|---|---|
+| `POS_ROLE_BINDINGS="key1:finanzen;key2:einkauf"` | aus dem vorgelegten API-Key | **authentifiziert** |
+| keine Bindungen | Header `X-Roles` | nur Zuordnung für die Audit-Chain |
+
+Ohne Bindungen kann sich jeder Aufrufer mit gültigem API-Key beliebige Rollen
+zuschreiben. Für echte Zugriffskontrolle also immer `POS_ROLE_BINDINGS` setzen.
+
+Ein abgelehnter Freigabeversuch ändert den Lauf nicht, wird aber als
+`APPROVAL_DENIED` in die Hash-Kette geschrieben — verweigerte Freigaben sind
+damit genauso belegbar wie erteilte.
+
+### Konfidenz-Kalibrierung
+
+Selbstberichtete LLM-Konfidenz ist kein Wahrscheinlichkeitsmaß: ein Modell, das
+überall „0,9" sagt, reißt dieselbe `CONFIDENCE_THRESHOLD` wie ein gut
+kalibriertes. `GET /api/calibration/confidence` misst deshalb je Advisor, wie oft
+ein Vorschlag mit welcher Rohkonfidenz **tatsächlich** freigegeben wurde, und
+liefert eine `ConfidenceCurve`.
+
+```python
+from prozessos.advisor import CalibratedAdvisor, OllamaAdvisor
+from prozessos.learning import calibrate_confidence
+
+curve = next(c for c in calibrate_confidence(store.load_all()) if c.advisor == "ollama:llama3.2:3b")
+engine = Engine(advisor=CalibratedAdvisor(OllamaAdvisor("llama3.2:3b"), curve))
+print(curve.reliable_threshold(0.9))  # ab welcher Rohkonfidenz 90 % Freigaben erreicht werden
+```
+
+Ohne genügend Messpunkte (< 5 je Bin) liefert die Kurve bewusst **keine** Zahl —
+der Rohwert bleibt dann stehen, statt eine erfundene Kalibrierung vorzutäuschen.
+
+### Prozess-Editor
+
+Die Web-UI kann Prozesse bearbeiten: Vorlage laden oder leer beginnen, Schritte
+samt Typ, Autonomie-Stufe, Rolle, System, SLA und Verzweigungen ändern, mit
+`POST /api/validate` prüfen und direkt als Lauf starten (`POST /api/runs` mit
+`model` statt `template_id`). Das Modell lässt sich als JSON herauskopieren.
 Optional lokales LLM: `pip install -e ".[llm]"` und `Engine(advisor=OllamaAdvisor())`.
 
 ## Architektur (Datenfluss)
@@ -91,6 +141,8 @@ ruff format . && ruff check . && python -m mypy && python -m pytest -q
 - [x] Persistenz: SQLite (WAL) für Läufe + Events, append-only
 - [x] Advisor-Lernschleife: Freigabe-Historie → Kalibrierungs-Vorschläge
 - [x] Web-UI (vanilla JS, CDN-frei)
-- [ ] Rollen/RBAC an der Freigabe (wer darf welche Lane freigeben)
-- [ ] Ollama-Advisor produktiv kalibrieren (Konfidenz-Mapping je Modell)
-- [ ] Prozess-Editor in der UI (Schritte/Zweige/Stufen bearbeiten)
+- [x] Rollen/RBAC an der Freigabe (wer darf welche Lane freigeben)
+- [x] Ollama-Advisor produktiv kalibrieren (Konfidenz-Mapping je Modell)
+- [x] Prozess-Editor in der UI (Schritte/Zweige/Stufen bearbeiten)
+- [ ] Handler-Registry für SERVICE-Schritte (heute nur im Code registrierbar)
+- [ ] Mehrstufige Freigabeketten (Vier-Augen-Prinzip je Lane)

@@ -47,6 +47,35 @@
 <h2>Vorlagen</h2>
 <div id="templates" class="grid muted">Lade …</div>
 
+<h2>Prozess-Editor</h2>
+<div class="card">
+  <div class="row" style="margin-bottom:10px">
+    <select id="ed-load"><option value="">— Vorlage laden —</option></select>
+    <button class="ghost" id="ed-blank">Leer beginnen</button>
+    <span class="meta" id="ed-hint">Vorlage laden oder leer beginnen, Schritte bearbeiten, prüfen, starten.</span>
+  </div>
+  <div id="ed-body" style="display:none">
+    <div class="row" style="margin-bottom:8px">
+      <input id="ed-id" placeholder="Prozess-ID" style="width:150px">
+      <input id="ed-name" placeholder="Name" style="width:230px">
+      <input id="ed-industry" placeholder="Branche" style="width:150px">
+      <label class="meta">Start: <select id="ed-start"></select></label>
+    </div>
+    <div style="overflow-x:auto"><table id="ed-steps"><thead><tr>
+      <th>ID</th><th>Name</th><th>Typ</th><th>Autonomie</th><th>Rolle</th>
+      <th>System</th><th>SLA h</th><th>Folge (Komma)</th><th>Braucht (Komma)</th><th></th>
+    </tr></thead><tbody id="ed-rows"></tbody></table></div>
+    <div class="row" style="margin-top:10px">
+      <button class="ghost" id="ed-add">+ Schritt</button>
+      <button class="ghost" id="ed-check">Prüfen</button>
+      <button id="ed-start-run">Prüfen &amp; starten</button>
+      <button class="ghost" id="ed-json">JSON kopieren</button>
+    </div>
+    <textarea id="ed-ctx" rows="2" style="margin-top:8px" placeholder='Kontext-JSON, z. B. {"betrag": 11000}'></textarea>
+    <div id="ed-issues" style="margin-top:8px"></div>
+  </div>
+</div>
+
 <h2>Läufe</h2>
 <div class="card"><table><thead><tr><th>Prozess</th><th>Status</th><th>Schritt</th><th>Events</th><th></th></tr></thead><tbody id="runs"></tbody></table></div>
 
@@ -55,6 +84,9 @@
 
 <h2>Autonomie-Kalibrierung</h2>
 <div id="calibration" class="card muted">Noch keine Vorschläge — braucht mind. 5 Freigabe-Entscheidungen pro Schritt.</div>
+
+<h2>Konfidenz-Kalibrierung</h2>
+<div id="confidence" class="card muted">Noch keine Messpunkte — braucht Vorschläge, über die ein Mensch entschieden hat.</div>
 
 <div id="toast"></div>
 <script>
@@ -160,13 +192,138 @@ async function loadCalibration() {
     s.map(x => `<tr><td>${esc(x.process_id)}</td><td>${esc(x.step_name)}</td><td>${(x.approval_rate * 100).toFixed(0)} % (n=${x.samples})</td><td>${x.current_autonomy}</td><td><b>${x.suggested_autonomy}</b> — ${esc(x.reason)}</td></tr>`).join("")
   }</tbody></table><div class="meta" style="margin-top:6px">Vorschläge werden nie automatisch angewendet — Stufen ändert nur ein Mensch im Prozessmodell.</div>`;
 }
+async function loadConfidence() {
+  const curves = await api("/calibration/confidence");
+  if (!curves.length) return;
+  $("confidence").classList.remove("muted");
+  $("confidence").innerHTML = curves.map(c => `
+    <div style="margin-bottom:10px">
+      <div class="name">${esc(c.advisor)} <span class="meta">· ${c.samples} Messpunkte</span></div>
+      <table><thead><tr><th>Konfidenz behauptet</th><th>Freigaben gemessen</th><th>n</th></tr></thead><tbody>${
+        c.bins.map(b => `<tr><td>${(b.lower*100).toFixed(0)}–${(Math.min(b.upper,1)*100).toFixed(0)} %</td>
+          <td><b>${(b.approval_rate*100).toFixed(0)} %</b></td><td>${b.samples}</td></tr>`).join("")
+      }</tbody></table>
+    </div>`).join("") +
+    `<div class="meta">Weicht „gemessen" stark von „behauptet" ab, ist die Selbsteinschätzung des Modells
+     unbrauchbar — dann <code>CalibratedAdvisor</code> davorschalten, statt die Schwelle zu senken.</div>`;
+}
+
+/* ---------- Prozess-Editor ---------- */
+const KINDS = ["task", "decision", "approval", "end"];
+const AUTONOMY = [[1,"1 Observer"],[2,"2 Advisor"],[3,"3 Semi-Auto"],[4,"4 Autonom"]];
+let ED = null;  // {id,name,industry,start,steps:[…]}
+
+function edBlankStep(i) {
+  return {id: "schritt" + i, name: "Neuer Schritt", kind: "task", autonomy: 2,
+          next: [], requires: [], role: "", system: "", sla_hours: null, branch_labels: {}};
+}
+function edShow() {
+  $("ed-body").style.display = "block";
+  $("ed-hint").textContent = "";
+  $("ed-id").value = ED.id; $("ed-name").value = ED.name; $("ed-industry").value = ED.industry || "";
+  edRender();
+}
+function edRender() {
+  $("ed-rows").innerHTML = ED.steps.map((s, i) => `
+    <tr>
+      <td><input data-i="${i}" data-f="id" value="${esc(s.id)}" style="width:100px"></td>
+      <td><input data-i="${i}" data-f="name" value="${esc(s.name)}" style="width:150px"></td>
+      <td><select data-i="${i}" data-f="kind">${KINDS.map(k =>
+            `<option value="${k}"${k === s.kind ? " selected" : ""}>${k}</option>`).join("")}</select></td>
+      <td><select data-i="${i}" data-f="autonomy">${AUTONOMY.map(([v, l]) =>
+            `<option value="${v}"${v === s.autonomy ? " selected" : ""}>${l}</option>`).join("")}</select></td>
+      <td><input data-i="${i}" data-f="role" value="${esc(s.role || "")}" style="width:90px"></td>
+      <td><input data-i="${i}" data-f="system" value="${esc(s.system || "")}" style="width:90px"></td>
+      <td><input data-i="${i}" data-f="sla_hours" value="${s.sla_hours ?? ""}" style="width:60px"></td>
+      <td><input data-i="${i}" data-f="next" value="${esc((s.next || []).join(","))}" style="width:130px"></td>
+      <td><input data-i="${i}" data-f="requires" value="${esc((s.requires || []).join(","))}" style="width:110px"></td>
+      <td><button class="ghost" data-del="${i}">×</button></td>
+    </tr>`).join("");
+  const start = $("ed-start");
+  start.innerHTML = ED.steps.map(s =>
+    `<option value="${esc(s.id)}"${s.id === ED.start ? " selected" : ""}>${esc(s.id)}</option>`).join("");
+}
+function edModel() {
+  return {
+    id: $("ed-id").value.trim() || "entwurf",
+    name: $("ed-name").value.trim() || "Entwurf",
+    industry: $("ed-industry").value.trim(),
+    start: $("ed-start").value || (ED.steps[0] || {}).id || "",
+    steps: ED.steps.map(s => ({
+      ...s,
+      sla_hours: s.sla_hours === "" || s.sla_hours == null ? null : Number(s.sla_hours),
+      next: s.kind === "end" ? [] : s.next,
+    })),
+  };
+}
+function edIssues(issues, okText) {
+  $("ed-issues").innerHTML = issues.length
+    ? `<div class="card" style="border-color:var(--bad)"><b style="color:var(--bad)">${issues.length} Problem(e)</b>
+       <ul style="margin:6px 0 0 18px">${issues.map(i => `<li>${esc(i)}</li>`).join("")}</ul></div>`
+    : `<div class="card" style="border-color:var(--ok)"><b style="color:var(--ok)">${esc(okText)}</b></div>`;
+}
+async function edCheck() {
+  const r = await api("/validate", {method: "POST", body: JSON.stringify({model: edModel()})});
+  edIssues(r.issues, `Modell gültig — ${r.step_count} Schritte.`);
+  return r.ok;
+}
+
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (!ED || t.dataset.i === undefined) return;
+  const s = ED.steps[+t.dataset.i], f = t.dataset.f;
+  if (f === "next" || f === "requires") s[f] = t.value.split(",").map(x => x.trim()).filter(Boolean);
+  else if (f === "autonomy") s[f] = +t.value;
+  else s[f] = t.value;
+  if (f === "id" || f === "kind") edRender();  // Start-Auswahl / END-Regel nachziehen
+});
+document.addEventListener("click", async e => {
+  const del = e.target.dataset?.del;
+  if (ED && del !== undefined) { ED.steps.splice(+del, 1); edRender(); }
+});
+$("ed-blank").onclick = () => {
+  ED = {id: "entwurf", name: "Neuer Prozess", industry: "", start: "schritt1",
+        steps: [edBlankStep(1), {...edBlankStep(2), kind: "end", next: []}]};
+  ED.steps[0].next = ["schritt2"];
+  edShow();
+};
+$("ed-load").onchange = e => {
+  const t = TEMPLATES.find(x => x.id === e.target.value);
+  if (!t) return;
+  ED = {id: t.id + "-kopie", name: t.name + " (Kopie)", industry: t.industry,
+        start: t.start, steps: JSON.parse(JSON.stringify(t.steps))};
+  edShow();
+};
+$("ed-add").onclick = () => { ED.steps.push(edBlankStep(ED.steps.length + 1)); edRender(); };
+$("ed-check").onclick = () => edCheck().catch(() => {});
+$("ed-json").onclick = () => {
+  navigator.clipboard.writeText(JSON.stringify(edModel(), null, 2))
+    .then(() => toast("Modell-JSON in der Zwischenablage"))
+    .catch(() => toast("Zwischenablage nicht verfügbar", false));
+};
+$("ed-start-run").onclick = async () => {
+  try {
+    if (!await edCheck()) return toast("Modell ist noch ungültig", false);
+    let ctx = {};
+    const raw = $("ed-ctx").value.trim();
+    if (raw) { try { ctx = JSON.parse(raw); } catch { return toast("Kontext ist kein gültiges JSON", false); } }
+    const run = await api("/runs", {method: "POST", body: JSON.stringify({model: edModel(), context: ctx})});
+    toast(`Lauf gestartet: ${run.status} @ ${run.current_step}`);
+    refresh();
+  } catch (e) { /* toast kam schon */ }
+};
+
 async function refresh() {
   try {
     const runs = await loadRuns();
-    await Promise.all([loadInbox(runs), loadCalibration()]);
+    await Promise.all([loadInbox(runs), loadCalibration(), loadConfidence()]);
   } catch (e) { /* toast kam schon */ }
 }
-loadTemplates().then(refresh);
+loadTemplates().then(() => {
+  $("ed-load").innerHTML = `<option value="">— Vorlage laden —</option>` +
+    TEMPLATES.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
+  return refresh();
+});
 setInterval(refresh, 10000);
 </script>
 </body>

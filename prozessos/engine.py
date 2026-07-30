@@ -28,6 +28,7 @@ from .models import (
     RunStatus,
     StepKind,
 )
+from .rbac import ApprovalDenied, Principal, RbacPolicy
 
 CONFIDENCE_THRESHOLD = 0.80  # darunter eskaliert AUTONOMOUS an einen Menschen
 MAX_STEPS_PER_ADVANCE = 100  # Schutz gegen Endlosschleifen in Prozessmodellen
@@ -79,8 +80,9 @@ def validate(model: ProcessModel) -> list[str]:
 class Engine:
     """Führt Prozessläufe aus. Handler werden pro Schritt-ID registriert (Code, kein LLM)."""
 
-    def __init__(self, advisor: Advisor | None = None):
+    def __init__(self, advisor: Advisor | None = None, rbac: RbacPolicy | None = None):
         self.advisor: Advisor = advisor or RuleAdvisor()
+        self.rbac: RbacPolicy = rbac or RbacPolicy()  # Default: OFF, rückwärtskompatibel
         self.handlers: dict[str, Handler] = {}
         self._models: dict[str, ProcessModel] = {}
 
@@ -149,19 +151,49 @@ class Engine:
         return run
 
     def approve(
-        self, run: ProcessRun, approved: bool, comment: str = "", next_step: str | None = None
+        self,
+        run: ProcessRun,
+        approved: bool,
+        comment: str = "",
+        next_step: str | None = None,
+        principal: Principal | None = None,
     ) -> ProcessRun:
-        """Menschliche Entscheidung: freigeben/ablehnen; `next_step` wählt den Zweig."""
+        """Menschliche Entscheidung: freigeben/ablehnen; `next_step` wählt den Zweig.
+
+        Ist die RBAC-Policy aktiv, muss `principal` die Rolle der Lane tragen.
+        Ein abgelehnter Versuch verändert den Lauf nicht, wird aber in die
+        Audit-Chain geschrieben — verweigerte Freigaben sind so belegbar.
+        """
         if run.pending is None or run.status != RunStatus.WAITING_APPROVAL:
             raise ValueError("Kein offener Freigabe-Vorgang")
         pending = run.pending
         steps = self._models[run.id].step_map()
         step = steps[pending.step_id]
+        try:
+            self.rbac.check(principal, pending.role)
+        except ApprovalDenied as denied:
+            self._log(
+                run,
+                step.id,
+                "APPROVAL_DENIED",
+                {
+                    "principal": denied.principal.id,
+                    "roles": denied.principal.roles,
+                    "required_role": denied.required,
+                    "authenticated": denied.principal.authenticated,
+                },
+            )
+            raise
         self._log(
             run,
             step.id,
             "APPROVAL_DECISION",
-            {"approved": approved, "comment": comment, "next_step": next_step},
+            {
+                "approved": approved,
+                "comment": comment,
+                "next_step": next_step,
+                "principal": principal.id if principal else None,
+            },
         )
         run.pending = None
         if not approved:
